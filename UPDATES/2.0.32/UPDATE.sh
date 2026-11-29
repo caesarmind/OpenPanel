@@ -85,25 +85,33 @@ fi
 
 # docker-proxy: deny rules so nothing on the socket-proxy network can create containers, change them or copy files in or out
 # the rules are a haproxy template mounted over the image's own, docker-proxy is recreated for accounts where it's running
+# the entrypoint is mounted too, it lists the proxy's own ID and its prefixes so the rules refuse exec into docker-proxy by ID as well
 CONFIG_RAW="${CONFIG_RAW:-https://raw.githubusercontent.com/stefanpejcic/openpanel-configuration/refs/heads/main}"
 PROXY_TPL=/etc/openpanel/docker/socket-proxy/haproxy.cfg.template
 PROXY_MOUNT="$PROXY_TPL:/usr/local/etc/haproxy/haproxy.cfg.template:ro"
+PROXY_EP=/etc/openpanel/docker/socket-proxy/docker-entrypoint.sh
+PROXY_EP_MOUNT="$PROXY_EP:/usr/local/bin/docker-entrypoint.sh:ro"
 tpl_tmp=$(mktemp)
-if wget --timeout=15 --tries=2 -q -O "$tpl_tmp" "$CONFIG_RAW/docker/socket-proxy/haproxy.cfg.template" </dev/null && grep -q "containers/(create|prune)" "$tpl_tmp"; then
+ep_tmp=$(mktemp)
+# both or neither: the template reads a list that only this entrypoint writes
+if wget --timeout=15 --tries=2 -q -O "$tpl_tmp" "$CONFIG_RAW/docker/socket-proxy/haproxy.cfg.template" </dev/null && grep -q "containers/(create|prune)" "$tpl_tmp" && grep -q "self-refs.lst" "$tpl_tmp" \
+    && wget --timeout=15 --tries=2 -q -O "$ep_tmp" "$CONFIG_RAW/docker/socket-proxy/docker-entrypoint.sh" </dev/null && grep -q "self-refs.lst" "$ep_tmp"; then
     mkdir -p "$(dirname "$PROXY_TPL")"
+    cat "$ep_tmp" > "$PROXY_EP"
+    chmod 755 "$PROXY_EP"
     cat "$tpl_tmp" > "$PROXY_TPL"
     chmod 644 "$PROXY_TPL"
-    echo "Updated $PROXY_TPL"
+    echo "Updated $PROXY_TPL and $PROXY_EP"
 else
     echo "Could not download the docker-proxy rules, docker-proxy was left as it is. Run this update again later."
 fi
-rm -f "$tpl_tmp"
+rm -f "$tpl_tmp" "$ep_tmp"
 
-# adds the mount after docker-proxy's last volume with that line's indent, checked with the yaml parser, prints "added", "present" or "skip"
+# adds the mounts that are missing after docker-proxy's last volume with that line's indent, checked with the yaml parser, prints "added", "present" or "skip"
 proxy_mount() {
-    python3 - "$1" "$PROXY_MOUNT" <<'PY' 2>/dev/null || echo skip
+    python3 - "$1" "$PROXY_MOUNT" "$PROXY_EP_MOUNT" <<'PY' 2>/dev/null || echo skip
 import re, sys, yaml
-path, mount = sys.argv[1], sys.argv[2]
+path, mounts = sys.argv[1], sys.argv[2:]
 text = open(path).read()
 def proxy_vols(t):
     svc = ((yaml.safe_load(t) or {}).get("services") or {}).get("docker-proxy") or {}
@@ -112,7 +120,8 @@ try:
     vols = proxy_vols(text)
 except Exception:
     print("skip"); sys.exit()
-if mount in vols:
+missing = [m for m in mounts if m not in vols]
+if not missing:
     print("present"); sys.exit()
 lines = text.split("\n")
 ind = lambda l: len(l) - len(l.lstrip())
@@ -145,10 +154,10 @@ if not items:
     print("skip"); sys.exit()
 i = items[-1]
 indent = re.match(r"^(\s*-\s*)", lines[i]).group(1)
-lines.insert(i + 1, indent + mount)
+lines[i + 1:i + 1] = [indent + m for m in missing]
 new = "\n".join(lines)
 try:
-    if mount not in proxy_vols(new):
+    if any(m not in proxy_vols(new) for m in mounts):
         print("skip"); sys.exit()
 except Exception:
     print("skip"); sys.exit()
@@ -166,12 +175,12 @@ patch_proxy_compose() {
             # in place so the file keeps its owner and mode
             cat "$f.op-2032" > "$f"
             rm -f "$f.op-2032"
-            echo "Added the docker-proxy rules mount to $f"
+            echo "Added the docker-proxy rules mounts to $f"
             return 0 ;;
         present) return 1 ;;
         *)
             rm -f "$f.op-2032"
-            echo "Could not add the docker-proxy rules mount to $f (custom docker-proxy setup?), left as it is."
+            echo "Could not add the docker-proxy rules mounts to $f (custom docker-proxy setup?), left as it is."
             return 1 ;;
     esac
 }
@@ -193,7 +202,7 @@ proxy_up() {
     done
 }
 
-if [ -s "$PROXY_TPL" ]; then
+if [ -s "$PROXY_TPL" ] && [ -s "$PROXY_EP" ] && grep -q "self-refs.lst" "$PROXY_TPL"; then
     patch_proxy_compose /etc/openpanel/docker/compose/1.0/docker-compose.yml >/dev/null || true
     for f in /home/*/docker-compose.yml; do
         [ -f "$f" ] || continue
@@ -209,7 +218,7 @@ if [ -s "$PROXY_TPL" ]; then
             done
             # an idle backup container has nothing in /tmp, a backup in progress keeps its archive and file lists there
             case " $deps_were " in *" backup "*)
-                if [ -n "$(upod 20 exec backup sh -c 'find /tmp -type f | head -n 1' 2>/dev/null)" ] && ! grep -qF "$PROXY_MOUNT" "$f"; then
+                if [ -n "$(upod 20 exec backup sh -c 'find /tmp -type f | head -n 1' 2>/dev/null)" ] && ! { grep -qF "$PROXY_MOUNT" "$f" && grep -qF "$PROXY_EP_MOUNT" "$f"; }; then
                     echo "A backup is running for $ctx, its docker-proxy was left as it is. Run this update again when the backup is done."
                     continue
                 fi ;;
@@ -221,7 +230,8 @@ if [ -s "$PROXY_TPL" ]; then
             continue
         fi
         proxy_up
-        if urunning docker-proxy && upod 20 inspect docker-proxy --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>/dev/null | grep -q haproxy.cfg.template; then
+        proxy_dests=$(upod 20 inspect docker-proxy --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>/dev/null)
+        if urunning docker-proxy && echo "$proxy_dests" | grep -q haproxy.cfg.template && echo "$proxy_dests" | grep -q docker-entrypoint.sh; then
             rm -f "$f.bak-2.0.32"
             echo "Recreated docker-proxy for $ctx with the rules"
         else
