@@ -1,0 +1,599 @@
+{{define "alpine_plugins"}}{{end}}
+
+{{define "content"}}
+<!-- START templates/manager/wp/migrate.html -->
+{{$input := "mt-2 block w-full appearance-none rounded-md border border-gray-300 bg-white px-2.5 py-2 text-sm text-gray-900 shadow-xs outline-hidden transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:placeholder:text-gray-500 dark:focus:border-blue-700 dark:focus:ring-blue-700/30 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-500"}}
+{{$label := "block text-sm font-medium text-gray-900 dark:text-gray-50"}}
+{{$btn := "relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-2 text-center text-sm font-medium shadow-xs transition-all duration-100 ease-in-out disabled:pointer-events-none disabled:shadow-none outline outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2"}}
+{{$primary := "border-black bg-black text-white hover:bg-gray-800 disabled:border-gray-300 disabled:bg-gray-300 disabled:text-gray-500 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:bg-gray-900 dark:disabled:text-gray-600"}}
+{{$secondary := "border-gray-300 bg-white text-gray-900 hover:bg-gray-50 disabled:text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 dark:disabled:text-gray-600"}}
+{{$danger := "border-transparent bg-red-600 text-white hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-600"}}
+{{$card := "rounded-md border border-gray-200 bg-white p-4 sm:p-6 dark:border-gray-900 dark:bg-raised"}}
+{{$num := "inline-flex size-6 items-center justify-center rounded-md bg-gray-100 text-xs font-medium text-gray-600 tabular-nums dark:bg-gray-800 dark:text-gray-400"}}
+
+<style>
+    #wpmLog { max-height: 20rem; }
+    .wpm-wrap { overflow-wrap: anywhere; }
+    #wpmAgent ol { list-style: decimal; }
+    #wpmReasons, #wpmNotes { list-style: disc; }
+</style>
+
+<div class="px-4 pt-6 pb-4 sm:px-6 lg:px-8 border-b border-gray-200 mb-6 dark:border-gray-800">
+    <h1 class="text-lg font-semibold text-gray-900 dark:text-gray-50">{{.T.Get "Migrate a WordPress site"}}</h1>
+    <p class="mt-1 text-sm text-gray-500 max-w-3xl">{{.T.Get "Copy a WordPress site from another host into this account, straight from the live site or from an export or backup file. The old site keeps running, and nothing changes on your domain until the copy is complete."}}</p>
+</div>
+
+{{if .Domains}}
+<div class="max-w-3xl px-4 pb-8 sm:px-6 lg:px-8">
+
+<!-- form -->
+<form id="wpmForm" class="hidden space-y-4" autocomplete="off" novalidate>
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"/>
+    <div class="divide-y divide-gray-200 rounded-md border border-gray-200 bg-white dark:divide-gray-800 dark:border-gray-900 dark:bg-raised">
+        <div class="p-4 sm:p-6 space-y-4">
+            <div class="flex items-center gap-2.5"><div class="{{$num}}">1</div><span class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{.T.Get "Old site"}}</span></div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label class="flex cursor-pointer items-start gap-2 rounded-md border border-gray-200 p-3 text-sm has-[:checked]:border-blue-500 dark:border-gray-800">
+                    <input type="radio" name="source" value="" checked class="mt-0.5">
+                    <span><span class="font-medium text-gray-900 dark:text-gray-50">{{.T.Get "Live site"}}</span><span class="block text-xs text-gray-500">{{.T.Get "Everything, copied from the running site through a helper plugin."}}</span></span>
+                </label>
+                <label class="flex cursor-pointer items-start gap-2 rounded-md border border-gray-200 p-3 text-sm has-[:checked]:border-blue-500 dark:border-gray-800">
+                    <input type="radio" name="source" value="archive" class="mt-0.5">
+                    <span><span class="font-medium text-gray-900 dark:text-gray-50">{{.T.Get "Backup file"}}</span><span class="block text-xs text-gray-500">{{.T.Get "All-in-One WP Migration, UpdraftPlus, Duplicator or a zip of the files with an .sql dump."}}</span></span>
+                </label>
+                <label class="flex cursor-pointer items-start gap-2 rounded-md border border-gray-200 p-3 text-sm has-[:checked]:border-blue-500 dark:border-gray-800">
+                    <input type="radio" name="source" value="wxr" class="mt-0.5">
+                    <span><span class="font-medium text-gray-900 dark:text-gray-50">{{.T.Get "Export file"}}</span><span class="block text-xs text-gray-500">{{.T.Get "From Tools > Export, also for WordPress.com. Content and media only."}}</span></span>
+                </label>
+            </div>
+            <fieldset id="wpmFileSrc" class="space-y-4" disabled style="display:none">
+                <div>
+                    <label for="file_path" class="{{$label}}">{{.T.Get "File in your account"}}</label>
+                    <input type="text" name="file_path" id="file_path" maxlength="1000" placeholder="/var/www/html/backup.wpress" class="{{$input}}">
+                    <p id="wpmFileHelpArchive" class="mt-2 text-xs text-gray-500">{{.T.Get "Upload it with the File Manager or FTP first. For a backup in several parts, put them all in one folder and enter the folder."}}</p>
+                    <p id="wpmFileHelpWxr" style="display:none" class="mt-2 text-xs text-gray-500">{{.T.Get "Upload it with the File Manager or FTP first: the .xml file, or the .zip WordPress.com sends. Images and other media are downloaded from the old site during the import, so keep it online until then."}}</p>
+                </div>
+                <div>
+                    <label for="file_url" class="{{$label}}">{{.T.Get "Or a download link"}} <span class="ml-1 text-xs font-normal text-gray-400 dark:text-gray-500">{{.T.Get "optional"}}</span></label>
+                    <input type="text" name="file_url" id="file_url" maxlength="2000" placeholder="https://example.com/backup.zip" class="{{$input}}">
+                    <p class="mt-2 text-xs text-gray-500">{{.T.Get "Used instead of the file above, for example a link from a backup plugin, cloud storage or the WordPress.com export email."}}</p>
+                </div>
+            </fieldset>
+            <fieldset id="wpmLiveSrc" class="space-y-4">
+            <div>
+                <label for="source_url" class="{{$label}}">{{.T.Get "Site address"}} <span class="text-red-600 dark:text-red-500" aria-hidden="true">*</span></label>
+                <input type="text" name="source_url" id="source_url" maxlength="2000" placeholder="https://example.com" required class="{{$input}}">
+                <p class="mt-2 text-xs text-gray-500">{{.T.Get "The address the site opens at today, on the old host."}}</p>
+            </div>
+            <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
+                <input type="checkbox" name="insecure" value="1" class="mt-0.5 size-4 rounded border-gray-300 dark:border-gray-700">
+                <span>{{.T.Get "Ignore certificate errors"}} <span class="block text-xs text-gray-500">{{.T.Get "Only for an old site whose SSL certificate is expired or self-signed."}}</span></span>
+            </label>
+            <details>
+                <summary class="cursor-pointer text-sm text-gray-500">{{.T.Get "More options"}}</summary>
+                <div class="mt-3 space-y-4">
+                    <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
+                        <input type="checkbox" name="slow" value="1" class="mt-0.5 size-4 rounded border-gray-300 dark:border-gray-700">
+                        <span>{{.T.Get "Go slowly"}} <span class="block text-xs text-gray-500">{{.T.Get "Small requests with a pause between them, for cheap shared hosting that limits CPU or blocks busy visitors. The migrator also slows down by itself when the old host pushes back."}}</span></span>
+                    </label>
+                    <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
+                        <input type="checkbox" name="maintenance" value="1" class="mt-0.5 size-4 rounded border-gray-300 dark:border-gray-700">
+                        <span>{{.T.Get "Show a maintenance page on the old site during the copy"}} <span class="block text-xs text-gray-500">{{.T.Get "For shops and busy sites, so no orders or comments arrive halfway. wp-admin stays open, and the page goes away when the copy ends or stops."}}</span></span>
+                    </label>
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="auth_user" class="{{$label}}">{{.T.Get "Site password: username"}} <span class="ml-1 text-xs font-normal text-gray-400 dark:text-gray-500">{{.T.Get "optional"}}</span></label>
+                            <input type="text" name="auth_user" id="auth_user" maxlength="255" class="{{$input}}">
+                        </div>
+                        <div>
+                            <label for="auth_password" class="{{$label}}">{{.T.Get "Site password: password"}}</label>
+                            <input type="password" name="auth_password" id="auth_password" maxlength="1024" autocomplete="new-password" class="{{$input}}">
+                        </div>
+                        <p class="text-xs text-gray-500 sm:col-span-2">{{.T.Get "Only when the old site opens a browser password box before it shows anything (HTTP basic auth)."}}</p>
+                    </div>
+                    <div>
+                        <label for="subsite" class="{{$label}}">{{.T.Get "Site of a multisite network"}} <span class="ml-1 text-xs font-normal text-gray-400 dark:text-gray-500">{{.T.Get "optional"}}</span></label>
+                        <input type="text" name="subsite" id="subsite" maxlength="255" placeholder="shop.example.com" class="{{$input}}">
+                        <p class="mt-2 text-xs text-gray-500">{{.T.Get "When the old site is a network, the one site to move, by its address or number. It becomes a normal single site here. Leave it empty and you get a list to pick from."}}</p>
+                    </div>
+                </div>
+            </details>
+            </fieldset>
+        </div>
+
+        <fieldset id="wpmAdminBox" class="p-4 sm:p-6 space-y-4" disabled style="display:none">
+            <div class="flex items-center gap-2.5"><div class="{{$num}}">2</div><span class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{.T.Get "Admin for the new site"}}</span></div>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="new_admin_user" class="{{$label}}">{{.T.Get "Username"}} <span class="text-red-600 dark:text-red-500" aria-hidden="true">*</span></label>
+                    <input type="text" name="admin_user" id="new_admin_user" maxlength="60" class="{{$input}}">
+                </div>
+                <div>
+                    <label for="new_admin_email" class="{{$label}}">{{.T.Get "Email"}} <span class="text-red-600 dark:text-red-500" aria-hidden="true">*</span></label>
+                    <input type="email" name="admin_email" id="new_admin_email" maxlength="255" class="{{$input}}">
+                </div>
+                <div>
+                    <label for="new_admin_password" class="{{$label}}">{{.T.Get "Password"}} <span class="text-red-600 dark:text-red-500" aria-hidden="true">*</span></label>
+                    <input type="password" name="admin_password" id="new_admin_password" maxlength="1024" autocomplete="new-password" class="{{$input}}">
+                </div>
+            </div>
+            <p class="text-xs text-gray-500">{{.T.Get "An export file has no logins in it. The site is set up fresh with this admin, and the export's authors are added as users who can set a password with \"Lost your password\"."}}</p>
+        </fieldset>
+
+        <fieldset id="wpmConnectBox" class="p-4 sm:p-6 space-y-4">
+            <div class="flex items-center gap-2.5"><div class="{{$num}}">2</div><span class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{.T.Get "Connect"}}</span></div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label class="flex cursor-pointer items-start gap-2 rounded-md border border-gray-200 p-3 text-sm has-[:checked]:border-blue-500 dark:border-gray-800">
+                    <input type="radio" name="mode" value="login" checked class="mt-0.5">
+                    <span><span class="font-medium text-gray-900 dark:text-gray-50">{{.T.Get "Log in for me"}}</span><span class="block text-xs text-gray-500">{{.T.Get "Uses a wp-admin login to install a small helper plugin on the old site."}}</span></span>
+                </label>
+                <label class="flex cursor-pointer items-start gap-2 rounded-md border border-gray-200 p-3 text-sm has-[:checked]:border-blue-500 dark:border-gray-800">
+                    <input type="radio" name="mode" value="manual" class="mt-0.5">
+                    <span><span class="font-medium text-gray-900 dark:text-gray-50">{{.T.Get "I'll install the plugin"}}</span><span class="block text-xs text-gray-500">{{.T.Get "For logins with two-factor or a captcha. You upload the plugin yourself."}}</span></span>
+                </label>
+            </div>
+            <div id="wpmLogin" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="admin_user" class="{{$label}}">{{.T.Get "wp-admin username"}} <span class="text-red-600 dark:text-red-500" aria-hidden="true">*</span></label>
+                    <input type="text" name="admin_user" id="admin_user" maxlength="255" class="{{$input}}">
+                </div>
+                <div>
+                    <label for="admin_password" class="{{$label}}">{{.T.Get "wp-admin password"}} <span class="text-red-600 dark:text-red-500" aria-hidden="true">*</span></label>
+                    <input type="password" name="admin_password" id="admin_password" maxlength="1024" autocomplete="new-password" class="{{$input}}">
+                </div>
+                <p class="text-xs text-gray-500 sm:col-span-2">{{.T.Get "The account needs to be an administrator. The password is deleted as soon as the plugin is installed."}}</p>
+            </div>
+        </fieldset>
+
+        <div class="p-4 sm:p-6 space-y-4">
+            <div class="flex items-center gap-2.5"><div id="wpmDestNum" class="{{$num}}">3</div><span class="text-sm font-semibold text-gray-900 dark:text-gray-50">{{.T.Get "Destination"}}</span></div>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="domain_id" class="{{$label}}">{{.T.Get "Domain"}} <span class="text-red-600 dark:text-red-500" aria-hidden="true">*</span></label>
+                    <select name="domain_id" id="domain_id" required class="{{$input}} dark:[color-scheme:dark]">
+                        {{range .Domains}}<option class="punycode" value="{{.DomainID}}">{{.DomainURL}}</option>{{end}}
+                    </select>
+                </div>
+                <div>
+                    <label for="subdirectory" class="{{$label}}">{{.T.Get "Subfolder"}} <span class="ml-1 text-xs font-normal text-gray-400 dark:text-gray-500">{{.T.Get "optional"}}</span></label>
+                    <input type="text" name="subdirectory" id="subdirectory" maxlength="100" placeholder="blog" class="{{$input}}">
+                </div>
+            </div>
+            <p class="text-xs text-gray-500">{{.T.Get "The folder must be empty. If the domain differs from the old site's address, links in the database are changed to the new one."}}</p>
+            <details>
+                <summary class="cursor-pointer text-sm text-gray-500">{{.T.Get "Find and replace"}}</summary>
+                <div class="mt-3">
+                    <label for="replace" class="{{$label}}">{{.T.Get "More text to change in the database"}} <span class="ml-1 text-xs font-normal text-gray-400 dark:text-gray-500">{{.T.Get "optional"}}</span></label>
+                    <textarea name="replace" id="replace" rows="3" maxlength="11000" placeholder="cdn.old-host.com => cdn.example.com" class="{{$input}} font-mono resize-y"></textarea>
+                    <p class="mt-2 text-xs text-gray-500">{{.T.Get "One change per line, as old => new, up to 10. Runs like the address change, so serialized data stays valid. The old text needs at least 4 characters."}}</p>
+                </div>
+            </details>
+        </div>
+    </div>
+    <div id="wpmFormError" class="hidden rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/70 dark:text-red-400 wpm-wrap"></div>
+    <button type="submit" id="wpmStart" class="{{$btn}} {{$primary}}">{{.T.Get "Start migration"}}</button>
+</form>
+
+<!-- progress -->
+<div id="wpmProgress" class="hidden space-y-4">
+    <div class="{{$card}}">
+        <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <p id="wpmTitle" class="text-sm font-semibold text-gray-900 dark:text-gray-50"></p>
+                <p id="wpmRoute" class="mt-1 text-sm text-gray-500 wpm-wrap"></p>
+            </div>
+            <span id="wpmBadge" class="shrink-0 rounded-md px-2 py-0.5 text-xs font-medium"></span>
+        </div>
+
+        <ol class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4" id="wpmSteps">
+            <li data-step="connect"><span data-bar class="block h-1 rounded-full bg-gray-200 dark:bg-gray-800"></span><span class="mt-2 block text-sm text-gray-500">{{.T.Get "Connect"}}</span></li>
+            <li data-step="database"><span data-bar class="block h-1 rounded-full bg-gray-200 dark:bg-gray-800"></span><span class="mt-2 block text-sm text-gray-500">{{.T.Get "Database"}}</span><span data-detail class="block text-xs text-gray-500 tabular-nums"></span></li>
+            <li data-step="files"><span data-bar class="block h-1 rounded-full bg-gray-200 dark:bg-gray-800"></span><span class="mt-2 block text-sm text-gray-500">{{.T.Get "Files"}}</span><span data-detail class="block text-xs text-gray-500 tabular-nums"></span></li>
+            <li data-step="finalize"><span data-bar class="block h-1 rounded-full bg-gray-200 dark:bg-gray-800"></span><span class="mt-2 block text-sm text-gray-500">{{.T.Get "Finish"}}</span></li>
+        </ol>
+
+        <p id="wpmMessage" class="mt-6 text-sm text-gray-700 dark:text-gray-300 wpm-wrap"></p>
+        <p id="wpmSlow" style="display:none" class="mt-1 text-xs text-gray-500">{{.T.Get "Going slowly to stay inside the old host's limits."}}</p>
+        <div id="wpmError" class="mt-4 hidden rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/70 dark:text-red-400 wpm-wrap"></div>
+
+        <!-- why it stopped and what to do next -->
+        <div id="wpmDiag" style="display:none" class="mt-4 rounded-md border border-gray-200 p-4 text-sm text-gray-700 dark:border-gray-800 dark:text-gray-300">
+            <p id="wpmReasonsTitle" class="font-medium text-gray-900 dark:text-gray-50">{{.T.Get "What usually causes this"}}</p>
+            <ul id="wpmReasons" class="mt-2 space-y-1 pl-5 wpm-wrap"></ul>
+            <div id="wpmAuth" style="display:none" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <input type="text" id="wpmAuthUser" maxlength="255" placeholder="{{.T.Get "Username"}}" class="{{$input}}">
+                <input type="password" id="wpmAuthPass" maxlength="1024" autocomplete="new-password" placeholder="{{.T.Get "Password"}}" class="{{$input}}">
+            </div>
+            <select id="wpmSubsitePick" style="display:none" class="{{$input}} dark:[color-scheme:dark]"></select>
+            <div id="wpmOptions" class="mt-3 flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- plugin has to go on the old site by hand -->
+        <div id="wpmAgent" class="mt-4 hidden rounded-md border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-900 dark:border-yellow-900 dark:bg-yellow-950/70 dark:text-yellow-300">
+            <p class="font-medium">{{.T.Get "Install the helper plugin on the old site"}}</p>
+            <ol class="mt-2 space-y-1 pl-5">
+                <li>{{.T.Get "Download the plugin made for this migration."}}</li>
+                <li>{{.T.Get "In the old site's wp-admin, go to Plugins, Add New, Upload Plugin, pick the file and activate it."}}</li>
+                <li>{{.T.Get "Come back here and click Continue."}}</li>
+            </ol>
+            <div class="mt-3 flex flex-wrap gap-2">
+                <a href="/wordpress/migrate/agent" class="{{$btn}} {{$secondary}}"><i class="ri-download-2-line" aria-hidden="true"></i>{{.T.Get "Download plugin"}}</a>
+                <button type="button" data-resume="manual" class="{{$btn}} {{$primary}}">{{.T.Get "Continue"}}</button>
+            </div>
+            <details class="mt-4">
+                <summary class="cursor-pointer text-sm">{{.T.Get "Or try the wp-admin login again"}}</summary>
+                <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <input type="text" id="wpmRetryUser" maxlength="255" placeholder="{{.T.Get "wp-admin username"}}" class="{{$input}}">
+                    <input type="password" id="wpmRetryPass" maxlength="1024" autocomplete="new-password" placeholder="{{.T.Get "wp-admin password"}}" class="{{$input}}">
+                </div>
+                <button type="button" data-resume="login" class="mt-3 {{$btn}} {{$secondary}}">{{.T.Get "Log in and continue"}}</button>
+            </details>
+        </div>
+
+        <!-- finished -->
+        <div id="wpmDone" class="mt-4 hidden rounded-md border border-green-200 bg-green-500/15 p-4 text-sm text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-300">
+            <p class="font-medium">{{.T.Get "The site is on this server now."}}</p>
+            <p class="mt-1">{{.T.Get "Check it with Live preview, then point the domain's DNS at this server. Until then, visitors still see the old host."}}</p>
+            <p id="wpmUrlChange" class="mt-1 hidden wpm-wrap"></p>
+            <p id="wpmAgentLeft" class="mt-1 hidden">{{.T.Get "The helper plugin could not remove itself from the old site, delete OpenPanel Migrate there in wp-admin."}}</p>
+            <div id="wpmNotesBox" style="display:none" class="mt-3">
+                <p class="font-medium">{{.T.Get "Things to check"}}</p>
+                <ul id="wpmNotes" class="mt-1 space-y-1 pl-5 wpm-wrap"></ul>
+            </div>
+            <div id="wpmSyncBox" style="display:none" class="mt-4 rounded-md border border-green-200 p-3 dark:border-green-900">
+                <p class="font-medium">{{.T.Get "Copy over what changed on the old site"}}</p>
+                <p class="mt-1">{{.T.Get "The helper plugin stays on the old site, so new orders, posts, comments and uploads made there since the copy can be brought over. Sync right before you point the domain here. Only changed tables and new or changed files are copied."}}</p>
+                <p id="wpmSyncInfo" class="mt-1 hidden wpm-wrap"></p>
+                <label class="mt-3 flex items-start gap-2">
+                    <input type="checkbox" id="wpmSyncMaint" class="mt-0.5 size-4 rounded border-gray-300 dark:border-gray-700">
+                    <span>{{.T.Get "Show a maintenance page on the old site during the sync"}}</span>
+                </label>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <button type="button" id="wpmSync" class="{{$btn}} {{$primary}}">{{.T.Get "Sync changes"}}</button>
+                    <button type="button" id="wpmFinish" class="{{$btn}} {{$secondary}}">{{.T.Get "Done, remove the plugin from the old site"}}</button>
+                </div>
+            </div>
+            <div id="wpmHoldBox" style="display:none" class="mt-4 rounded-md border border-green-200 p-3 dark:border-green-900">
+                <p class="font-medium">{{.T.Get "Scheduled tasks are paused on this copy"}}</p>
+                <p class="mt-1">{{.T.Get "WP-Cron and Action Scheduler don't run here yet, so the old and the new site don't both send the same emails, renewals or imports. They start by themselves once the domain points to this server, or after 14 days."}}</p>
+                <div class="mt-3"><button type="button" id="wpmRelease" class="{{$btn}} {{$secondary}}">{{.T.Get "Turn on scheduled tasks"}}</button></div>
+            </div>
+            <p id="wpmHoldOff" class="mt-3 hidden">{{.T.Get "The domain points to this server now, so scheduled tasks are turned on."}}</p>
+            <div class="mt-3 flex flex-wrap gap-2">
+                {{if .UserAllowed.temporary_links}}<button type="button" id="wpmPreview" class="{{$btn}} {{$secondary}}">{{.T.Get "Live preview"}}<i class="ri-arrow-right-up-line text-base" aria-hidden="true"></i></button>{{end}}
+                <a href="/wordpress" class="{{$btn}} {{$secondary}}">{{.T.Get "WordPress sites"}}</a>
+                <button type="button" id="wpmDismiss" class="{{$btn}} {{$primary}}">{{.T.Get "Migrate another site"}}</button>
+            </div>
+        </div>
+
+        <div class="mt-6 flex flex-wrap gap-2">
+            <button type="button" id="wpmResume" data-resume="" style="display:none" class="{{$btn}} {{$primary}}">{{.T.Get "Resume"}}</button>
+            <button type="button" id="wpmCancel" style="display:none" class="{{$btn}} {{$danger}}">{{.T.Get "Cancel and remove the copy"}}</button>
+        </div>
+
+        <details class="mt-6">
+            <summary class="cursor-pointer text-sm text-gray-500">{{.T.Get "Log"}}</summary>
+            <pre id="wpmLog" class="mt-2 overflow-auto rounded-md bg-gray-950 p-4 font-mono text-xs text-gray-50 whitespace-pre-wrap break-all"></pre>
+        </details>
+    </div>
+</div>
+
+</div>
+
+<script>
+(function () {
+    const csrf = {{toJSON .CSRFToken}};
+    const T = {
+        running: {{toJSON (.T.Get "Migrating")}},
+        stalled: {{toJSON (.T.Get "Stopped")}},
+        failed: {{toJSON (.T.Get "Failed")}},
+        needs_agent: {{toJSON (.T.Get "Waiting for the plugin")}},
+        done: {{toJSON (.T.Get "Done")}},
+        starting: {{toJSON (.T.Get "Starting")}},
+        cancelling: {{toJSON (.T.Get "Cancelling")}},
+        stalledMsg: {{toJSON (.T.Get "The migration stopped without finishing, maybe because the PHP container restarted. Resume picks up where it left off.")}},
+        confirmCancel: {{toJSON (.T.Get "Cancel the migration and delete everything copied so far? The old site is not touched.")}},
+        tables: {{toJSON (.T.Get "tables")}},
+        rows: {{toJSON (.T.Get "rows")}},
+        files: {{toJSON (.T.Get "files")}},
+        urlChange: {{toJSON (.T.Get "The site address changed from %s to %s.")}},
+        syncing: {{toJSON (.T.Get "Syncing")}},
+        stopSync: {{toJSON (.T.Get "Stop the sync")}},
+        cancelCopy: {{toJSON (.T.Get "Cancel and remove the copy")}},
+        confirmStop: {{toJSON (.T.Get "Stop the sync? The site here stays as it was before the sync started.")}},
+        confirmFinish: {{toJSON (.T.Get "Remove the helper plugin from the old site? After that, changes there can't be synced any more.")}},
+        confirmDismissHold: {{toJSON (.T.Get "Scheduled tasks are still paused on the copy. They start once the domain points to this server, but this page won't show it any more. Go on?")}},
+        lastSync: {{toJSON (.T.Get "Last sync %s: %t tables and %f files copied again.")}},
+        pickSite: {{toJSON (.T.Get "Site to move")}},
+        error: {{toJSON (.T.Get "Something went wrong, try again.")}}
+    };
+    const $ = (id) => document.getElementById(id);
+    const form = $("wpmForm"), progress = $("wpmProgress");
+    // after a sync or finish click the status still says done until the worker picks it up, so polling goes on until waitUntil holds
+    let timer = null, current = null, cancelling = false, dismissing = false, waitUntil = null, waitLeft = 0;
+
+    const badgeClass = {
+        running: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400",
+        starting: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400",
+        done: "bg-green-500/15 text-green-800 dark:bg-green-950 dark:text-green-400",
+        needs_agent: "bg-yellow-50 text-yellow-800 dark:bg-yellow-950/70 dark:text-yellow-300",
+        stalled: "bg-yellow-50 text-yellow-800 dark:bg-yellow-950/70 dark:text-yellow-300",
+        failed: "bg-red-50 text-red-700 dark:bg-red-950/70 dark:text-red-400"
+    };
+
+    // "hidden" loses to inline-flex and friends in the compiled CSS, so visibility goes through the style
+    function show(el, on) { el.classList.remove("hidden"); el.style.display = on ? "" : "none"; }
+
+    function mb(n) { return (n / 1048576).toFixed(n > 1073741824 ? 0 : 1) + " MB"; }
+
+    function post(url, body) {
+        body = body || new FormData();
+        body.append("csrf_token", csrf);
+        return fetch(url, { method: "POST", body: body }).then(function (r) {
+            return r.json().catch(function () { return { error: T.error }; }).then(function (j) {
+                if (!r.ok) throw new Error(j.error || T.error);
+                return j;
+            });
+        });
+    }
+
+    function stepState(s) {
+        const order = ["connect", "database", "files", "finalize"];
+        let at = order.indexOf(s.step === "agent" ? "connect" : s.step);
+        // a sync runs the same steps again, its phase says where it is
+        if (s.finalized && s.sync && s.sync.phase !== "done" && s.status !== "done") {
+            at = { start: 0, tables: 0, db: 1, list: 2, files: 2, apply: 3 }[s.sync.phase] || 0;
+        }
+        if (s.status === "done") at = order.length;
+        document.querySelectorAll("#wpmSteps li").forEach(function (li, i) {
+            const bar = li.querySelector("[data-bar]");
+            bar.className = "block h-1 rounded-full " + (i < at ? "bg-green-500" : i === at ? (s.status === "failed" ? "bg-red-500" : "bg-blue-500") : "bg-gray-200 dark:bg-gray-800");
+        });
+        const db = document.querySelector('#wpmSteps [data-step="database"] [data-detail]');
+        db.textContent = s.db.tables ? s.db.tables_done + "/" + s.db.tables + " " + T.tables + ", " + s.db.rows.toLocaleString() + " " + T.rows : "";
+        const fl = document.querySelector('#wpmSteps [data-step="files"] [data-detail]');
+        fl.textContent = s.files.listed ? mb(s.files.done_bytes) + " / " + mb(s.files.bytes) + ", " + s.files.done_count.toLocaleString() + " " + T.files : (s.files.count ? s.files.count.toLocaleString() + " " + T.files : "");
+    }
+
+    const btnBase = {{toJSON $btn}}, btnPrimary = {{toJSON $primary}}, btnSecondary = {{toJSON $secondary}};
+
+    function fillList(ul, items) {
+        ul.textContent = "";
+        (items || []).forEach(function (t) { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+    }
+
+    function resume(body, btn) {
+        if (btn) btn.disabled = true;
+        return post("/wordpress/migrate/resume", body)
+            .then(function () { $("wpmRetryPass").value = ""; $("wpmAuthPass").value = ""; setTimeout(poll, 1500); })
+            .catch(function (err) { $("wpmError").textContent = err.message; show($("wpmError"), true); })
+            .finally(function () { if (btn) btn.disabled = false; });
+    }
+
+    // the worker says why it stopped and which ways on make sense; the plugin box already covers manual and login
+    let diagKey = "";
+    function renderDiag(s) {
+        const d = s.diag, stopped = s.status === "failed" || s.status === "needs_agent";
+        const options = d && stopped ? (d.options || []).filter(function (o) { return !(s.status === "needs_agent" && (o.id === "manual" || o.id === "login")); }) : [];
+        const sites = d && stopped && d.code === "subsite" ? (d.sites || []) : [];
+        // the network's sites go in a picker, not a list
+        const reasons = d && stopped && !sites.length ? (d.reasons || []) : [];
+        show($("wpmDiag"), reasons.length > 0 || options.length > 0);
+        const key = JSON.stringify([s.status, d || null]);
+        if (key === diagKey) return options.length > 0;
+        diagKey = key;
+        show($("wpmReasonsTitle"), reasons.length > 0);
+        fillList($("wpmReasons"), reasons);
+        const pick = $("wpmSubsitePick");
+        pick.textContent = "";
+        sites.forEach(function (st) { const o = document.createElement("option"); o.value = String(st[0]); o.textContent = st[1] + " (#" + st[0] + ")"; pick.appendChild(o); });
+        pick.setAttribute("aria-label", T.pickSite);
+        show(pick, sites.length > 0);
+        show($("wpmAuth"), options.some(function (o) { return o.id === "auth"; }));
+        const box = $("wpmOptions");
+        box.textContent = "";
+        options.forEach(function (o, i) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = btnBase + " " + (i === 0 ? btnPrimary : btnSecondary);
+            b.textContent = o.label;
+            b.addEventListener("click", function () {
+                const body = new FormData();
+                body.append("option", o.id);
+                if (o.id === "manual") body.append("mode", "manual");
+                if (o.id === "auth") { body.append("auth_user", $("wpmAuthUser").value); body.append("auth_password", $("wpmAuthPass").value); }
+                if (o.id === "subsite") body.append("subsite", $("wpmSubsitePick").value);
+                if (o.id === "login") { show($("wpmAgent"), true); $("wpmAgent").querySelector("details").open = true; $("wpmRetryUser").focus(); return; }
+                resume(body, b);
+            });
+            box.appendChild(b);
+        });
+        return options.length > 0;
+    }
+
+    function render(s) {
+        current = s;
+        if (s.status === "none") {
+            show(progress, false);
+            show(form, true);
+            return false;
+        }
+        show(form, false);
+        show(progress, true);
+        const status = cancelling && s.status !== "cancelled" && s.status !== "done" ? "cancelling" : s.status;
+        const syncing = s.finalized && s.status !== "done";
+        $("wpmTitle").textContent = s.home || s.source_url;
+        $("wpmRoute").textContent = s.source_url + " → " + s.site + (s.wp ? " · WordPress " + s.wp : "");
+        $("wpmBadge").textContent = syncing && status === "running" ? T.syncing : (T[status] || status);
+        $("wpmBadge").className = "shrink-0 rounded-md px-2 py-0.5 text-xs font-medium " + (badgeClass[status] || badgeClass.running);
+        stepState(s);
+        $("wpmMessage").textContent = s.status === "stalled" ? T.stalledMsg : (s.status === "running" && s.waiting ? s.waiting : s.message);
+        show($("wpmSlow"), s.status === "running" && !!s.slow);
+        const hasOptions = renderDiag(s);
+        $("wpmError").textContent = s.error || "";
+        show($("wpmError"), !!s.error && s.status !== "needs_agent");
+        show($("wpmAgent"), s.status === "needs_agent");
+        if (s.status === "needs_agent") $("wpmMessage").textContent = s.error || "";
+        show($("wpmDone"), s.status === "done");
+        show($("wpmResume"), s.status === "stalled" || (s.status === "failed" && !hasOptions));
+        show($("wpmCancel"), !(s.status === "done" || (!syncing && s.alive && s.step === "finalize") || cancelling));
+        $("wpmCancel").textContent = syncing ? T.stopSync : T.cancelCopy;
+        if (s.status === "done") {
+            const changed = s.url_from && s.url_to && s.url_from !== s.url_to;
+            show($("wpmUrlChange"), !!changed);
+            if (changed) $("wpmUrlChange").textContent = T.urlChange.replace("%s", s.url_from).replace("%s", s.url_to);
+            show($("wpmAgentLeft"), s.agent_removed === false && !s.agent_kept);
+            show($("wpmNotesBox"), (s.notes || []).length > 0);
+            fillList($("wpmNotes"), s.notes);
+            show($("wpmSyncBox"), !!s.agent_kept);
+            const last = s.sync && s.sync.last ? new Date(s.sync.last * 1000).toLocaleString() : "";
+            show($("wpmSyncInfo"), !!last);
+            if (last) $("wpmSyncInfo").textContent = T.lastSync.replace("%s", last).replace("%t", (s.sync.tables || []).length).replace("%f", s.sync.files || 0);
+            show($("wpmHoldBox"), !!s.hold);
+            show($("wpmHoldOff"), !!s.hold_released);
+            // the plugin left the old site, so the page can be cleared now
+            if (dismissing && !s.agent_kept) { dismissing = false; waitUntil = null; post("/wordpress/migrate/dismiss").then(poll); }
+        }
+        const log = $("wpmLog");
+        const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+        log.textContent = s.log || "";
+        if (atBottom) log.scrollTop = log.scrollHeight;
+        if (waitUntil && (waitUntil(s) || --waitLeft <= 0)) waitUntil = null;
+        return s.status === "running" || s.status === "starting" || cancelling || !!waitUntil;
+    }
+
+    function waitFor(fn) { waitUntil = fn; waitLeft = 40; }
+
+    function poll() {
+        clearTimeout(timer);
+        fetch("/wordpress/migrate/status", { headers: { "Accept": "application/json" } })
+            .then(function (r) { return r.json(); })
+            .then(function (s) {
+                if (s.status === "cancelled" || s.status === "none" || (s.status === "done" && s.finalized)) cancelling = false;
+                if (render(s)) timer = setTimeout(poll, 3000);
+            })
+            .catch(function () { timer = setTimeout(poll, 10000); });
+    }
+
+    function toggleLogin() {
+        const login = form.querySelector('input[name="mode"]:checked').value === "login";
+        show($("wpmLogin"), login);
+    }
+    form.querySelectorAll('input[name="mode"]').forEach(function (r) { r.addEventListener("change", toggleLogin); });
+    toggleLogin();
+
+    // a disabled fieldset keeps its fields out of the form data, so each source only sends its own
+    function part(el, on) { el.disabled = !on; show(el, on); }
+    function toggleSource() {
+        const src = form.querySelector('input[name="source"]:checked').value;
+        part($("wpmLiveSrc"), src === "");
+        part($("wpmConnectBox"), src === "");
+        part($("wpmFileSrc"), src !== "");
+        part($("wpmAdminBox"), src === "wxr");
+        show($("wpmFileHelpArchive"), src === "archive");
+        show($("wpmFileHelpWxr"), src === "wxr");
+        $("file_path").placeholder = src === "wxr" ? "/var/www/html/export.xml" : "/var/www/html/backup.wpress";
+        $("wpmDestNum").textContent = src === "archive" ? "2" : "3";
+    }
+    form.querySelectorAll('input[name="source"]').forEach(function (r) { r.addEventListener("change", toggleSource); });
+    toggleSource();
+
+    form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        show($("wpmFormError"), false);
+        $("wpmStart").disabled = true;
+        const body = new FormData(form);
+        body.delete("csrf_token");
+        post("/wordpress/migrate/start", body)
+            .then(function () { form.reset(); toggleLogin(); toggleSource(); poll(); })
+            .catch(function (err) {
+                $("wpmFormError").textContent = err.message;
+                show($("wpmFormError"), true);
+            })
+            .finally(function () { $("wpmStart").disabled = false; });
+    });
+
+    document.querySelectorAll("[data-resume]").forEach(function (b) {
+        b.addEventListener("click", function () {
+            const body = new FormData();
+            const mode = b.getAttribute("data-resume");
+            if (mode) body.append("mode", mode);
+            if (mode === "login") {
+                body.append("admin_user", $("wpmRetryUser").value);
+                body.append("admin_password", $("wpmRetryPass").value);
+            }
+            resume(body, b);
+        });
+    });
+
+    $("wpmCancel").addEventListener("click", function () {
+        const syncing = current && current.finalized;
+        if (!confirm(syncing ? T.confirmStop : T.confirmCancel)) return;
+        cancelling = true;
+        if (current) render(current);
+        post("/wordpress/migrate/cancel").then(function () { setTimeout(poll, 1500); })
+            .catch(function (err) { cancelling = false; $("wpmError").textContent = err.message; show($("wpmError"), true); });
+    });
+
+    function fail(err) { $("wpmError").textContent = err.message; show($("wpmError"), true); }
+
+    $("wpmDismiss").addEventListener("click", function () {
+        if (current && current.hold && !confirm(T.confirmDismissHold)) return;
+        $("wpmDismiss").disabled = true;
+        post("/wordpress/migrate/dismiss").then(function (j) {
+            if (j.status === "finishing") { dismissing = true; waitFor(function (s) { return !s.agent_kept; }); }
+            poll();
+        }).catch(fail).finally(function () { $("wpmDismiss").disabled = false; });
+    });
+
+    $("wpmSync").addEventListener("click", function () {
+        const body = new FormData();
+        if ($("wpmSyncMaint").checked) body.append("maintenance", "1");
+        $("wpmSync").disabled = true;
+        show($("wpmError"), false);
+        post("/wordpress/migrate/sync", body).then(function () {
+            waitFor(function (s) { return s.status !== "done"; });
+            setTimeout(poll, 1500);
+        }).catch(fail).finally(function () { $("wpmSync").disabled = false; });
+    });
+
+    $("wpmFinish").addEventListener("click", function () {
+        if (!confirm(T.confirmFinish)) return;
+        $("wpmFinish").disabled = true;
+        post("/wordpress/migrate/finish").then(function () {
+            waitFor(function (s) { return !s.agent_kept; });
+            setTimeout(poll, 1500);
+        }).catch(fail).finally(function () { $("wpmFinish").disabled = false; });
+    });
+
+    $("wpmRelease").addEventListener("click", function () {
+        $("wpmRelease").disabled = true;
+        post("/wordpress/migrate/release").then(poll).catch(fail).finally(function () { $("wpmRelease").disabled = false; });
+    });
+
+    const preview = $("wpmPreview");
+    if (preview) {
+        preview.addEventListener("click", function () {
+            if (!current) return;
+            const w = window.open("", "_blank");
+            fetch("/domains/temporary-link?domain=" + encodeURIComponent(current.site))
+                .then(function (r) { return r.json(); })
+                .then(function (j) { if (j.link) { w.location = j.link; } else { w.close(); alert(j.error || T.error); } })
+                .catch(function () { w.close(); alert(T.error); });
+        });
+    }
+
+    poll();
+})();
+</script>
+
+{{else}}
+<div class="mt-8 inset-x-0 flex h-64 flex-col items-center justify-center">
+    <p class="font-medium text-gray-900 dark:text-gray-50">{{.T.Get "No domains yet"}}</p>
+    <p class="mt-1 text-sm text-gray-500">{{.T.Get "Add the domain first, then move the site onto it."}}</p>
+    <a href="/domains/new" class="mt-2 relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-2 text-center text-sm font-medium shadow-xs border-black bg-black text-white hover:bg-gray-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50">{{.T.Get "New domain"}}</a>
+</div>
+{{end}}
+
+<!-- END templates/manager/wp/migrate.html -->
+{{end}}

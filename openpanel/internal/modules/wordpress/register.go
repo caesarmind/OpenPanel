@@ -18,6 +18,36 @@ func Register(mux *http.ServeMux, a *appctx.App) {
 	mux.Handle("/wordpress/install", requireLogin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handleInstallPage(a, w, r)
 	})))
+	mux.Handle("GET /wordpress/migrate", requireLogin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handleMigratePage(a, w, r)
+	})))
+	mux.Handle("POST /wordpress/migrate/start", requireLogin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handleMigrateStart(a, w, r)
+	})))
+	mux.Handle("GET /wordpress/migrate/status", requireLogin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handleMigrateStatus(a, w, r)
+	})))
+	mux.Handle("POST /wordpress/migrate/resume", requireLogin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handleMigrateResume(a, w, r)
+	})))
+	mux.Handle("POST /wordpress/migrate/cancel", requireLogin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handleMigrateCancel(a, w, r)
+	})))
+	mux.Handle("POST /wordpress/migrate/dismiss", requireLogin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handleMigrateDismiss(a, w, r)
+	})))
+	mux.Handle("GET /wordpress/migrate/agent", requireLogin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handleMigrateAgent(a, w, r)
+	})))
+	mux.Handle("POST /wordpress/migrate/sync", requireLogin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handleMigrateSync(a, w, r)
+	})))
+	mux.Handle("POST /wordpress/migrate/finish", requireLogin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handleMigrateFinish(a, w, r)
+	})))
+	mux.Handle("POST /wordpress/migrate/release", requireLogin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handleMigrateRelease(a, w, r)
+	})))
 	mux.Handle("POST /wordpress/bulk", requireLogin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handleWordPressBulk(a, mux, w, r)
 	})))

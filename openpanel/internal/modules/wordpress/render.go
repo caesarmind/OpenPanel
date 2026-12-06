@@ -11,6 +11,7 @@ import (
 var (
 	listPage    = web.LoadPage("manager/wp/list.html")
 	installPage = web.LoadPage("manager/_install_wizard.html", "manager/wp/install.html")
+	migratePage = web.LoadPage("manager/wp/migrate.html")
 )
 
 // ListPageData is manager/wp/list.html's template context.
@@ -50,5 +51,22 @@ func renderInstallPage(a *appctx.App, w http.ResponseWriter, r *http.Request, do
 	data := InstallPageData{LayoutData: layout, Domains: domains, WPProfiles: listWPProfiles()}
 	if err := installPage.Render(w, http.StatusOK, data); err != nil {
 		log.Printf("WORDPRESS - install template render error: %v", err)
+	}
+}
+
+// MigratePageData is manager/wp/migrate.html's template context.
+type MigratePageData struct {
+	web.LayoutData
+	Domains []appctx.Domain
+}
+
+func renderMigratePage(a *appctx.App, w http.ResponseWriter, r *http.Request, domains []appctx.Domain) {
+	layout, _, err := web.BuildLayoutData(a, w, r, "Migrate a WordPress site")
+	if err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	if err := migratePage.Render(w, http.StatusOK, MigratePageData{LayoutData: layout, Domains: domains}); err != nil {
+		log.Printf("WORDPRESS - migrate template render error: %v", err)
 	}
 }
